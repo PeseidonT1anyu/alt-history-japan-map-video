@@ -1,11 +1,9 @@
 """Storyboard for 《假如日本没有无条件投降》.
 
-Same soundtrack and beat grid as scenes.py: every shot starts and ends on the same second,
+Same soundtrack and beat grid as the USSR film: every shot starts and ends on the same second,
 so stamps, event cards and monologues land on the same musical hits. Times are absolute
 seconds; coordinates are (lon, lat).
 """
-from .scenes import normalize  # noqa: F401
-
 TITLE_SMALL = "假 如 日 本"
 TITLE_BIG = "没有无条件投降"
 TITLE_SUB = "一场成功的政变，让战争多打了七个月"
@@ -588,3 +586,39 @@ SHOTS = [
                 "9月2日，日本签署投降书；9月3日，中国人民抗日战争胜利。"],
          foot="本片为架空推演，人物均为虚构。谨以此片铭记战争中的所有遇难者。地图数据：Natural Earth。"),
 ]
+
+
+def normalize(shots):
+    """Absolute seconds -> (dur, fractions of the shot) as the renderer expects."""
+    out = []
+    for sh in shots:
+        s, e = sh["t"]
+        d = e - s
+
+        def f(x, s=s, d=d):
+            return (x - s) / d
+
+        n = dict(sh, dur=d)
+        for key in ("date", "subs", "changes", "hatch"):
+            if key in sh:
+                n[key] = [(f(a), v) for a, v in sh[key]]
+        if "flash" in sh:
+            n["flash"] = (f(sh["flash"][0]), sh["flash"][1])
+        for key in ("arrows", "arcs"):
+            if key in sh:
+                n[key] = [(a, b, c, f(x)) for a, b, c, x in sh[key]]
+        for key in ("pulses", "nukes"):
+            if key in sh:
+                n[key] = [(p, f(x)) for p, x in sh[key]]
+        if "units" in sh:
+            n["units"] = [(*u[:5], f(u[5]), u[6] if len(u) > 6 else {}) for u in sh["units"]]
+        for key in ("stamp", "monologue", "center"):
+            if key in sh:
+                n[key] = dict(sh[key], at=f(sh[key]["at"]))
+        if "panel" in sh:
+            n["panel"] = dict(sh["panel"], at=f(sh["panel"]["at"]), pick_at=f(sh["panel"]["pick_at"]))
+        if "event" in sh:
+            ev = sh["event"]
+            n["event"] = dict(ev, at=f(ev["at"]), press=ev.get("press_at", ev["at"] + 6.0) - ev["at"])
+        out.append(n)
+    return out

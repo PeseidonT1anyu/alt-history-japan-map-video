@@ -1,6 +1,5 @@
 import argparse
 import importlib
-import json
 import math
 import multiprocessing as mp
 import subprocess
@@ -13,11 +12,11 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from . import audio
 from . import geo
-from . import scenes as S
+from . import scenes_japan as S
 
-FILM = "ussr"
-FILMS = {"ussr": "src.scenes", "japan": "src.scenes_japan"}
-OUTPUTS = {"ussr": "jiaru_sulian_meiyou_jieti", "japan": "jiaru_riben_meiyou_wutiaojian_touxiang"}
+FILM = "japan"
+FILMS = {"japan": "src.scenes_japan"}
+OUTPUTS = {"japan": "jiaru_riben_meiyou_wutiaojian_touxiang"}
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
@@ -1832,23 +1831,6 @@ class Renderer:
         return img
 
 
-def export_chapters(tl, path):
-    chapters = []
-    for sh in tl.shots:
-        if sh["kind"] == "title":
-            chapters.append(dict(title="片头", en="TITLE", start=sh["start"]))
-        elif sh["kind"] == "end":
-            chapters.append(dict(title="片尾", en="END CARD", start=sh["start"]))
-        elif not chapters or chapters[-1]["title"] != sh["chapter"][0]:
-            chapters.append(dict(title=sh["chapter"][0], en=sh["chapter"][1], start=sh["start"],
-                                 date=sh.get("date", [(0, "")])[0][1]))
-    characters = [dict(name=n, role=r, faction=f, fate=b)
-                  for who, b in next(s for s in tl.shots if s["kind"] == "fates")["fates"]
-                  for n, r, f in [S.CHARACTERS[who]]]
-    path.write_text(json.dumps(dict(duration=tl.total, chapters=chapters, characters=characters),
-                               ensure_ascii=False, indent=2))
-
-
 _R = None
 
 
@@ -1859,7 +1841,7 @@ def _work(n):
 def main():
     global _R, S, FILM, K, Z, UK, UW, UH
     ap = argparse.ArgumentParser(description="Render an alternate-history map video")
-    ap.add_argument("--film", choices=sorted(FILMS), default="ussr")
+    ap.add_argument("--film", choices=sorted(FILMS), default="japan")
     ap.add_argument("--out")
     ap.add_argument("--bgm", help="optional music file to use instead of the synthesized score")
     ap.add_argument("--preview", type=float, nargs="*", help="render still PNGs at these seconds and exit")
@@ -1881,8 +1863,6 @@ def main():
         sys.exit("fonts missing: run scripts/fetch_fonts.sh first")
 
     tl = Timeline()
-    if FILM == "ussr":
-        export_chapters(tl, ROOT / "web" / "src" / "chapters.json")
     _R = Renderer(tl)
     print(f"total {tl.total:.1f}s, {len(tl.shots)} shots", file=sys.stderr)
 
